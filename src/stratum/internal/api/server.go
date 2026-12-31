@@ -39,7 +39,7 @@ import (
 // mirroring the pattern already used for main.Version and
 // ha.SpiralPoolVersion. Keep the fallback in sync with the VERSION file —
 // it is what an un-injected `go build` reports.
-var Version = "3.1.0"
+var Version = "3.1.1"
 
 // Codename is the release codename appended to the reported version, giving
 // the "X.Y.Z-CODENAME" form that API consumers expect.
@@ -86,6 +86,7 @@ var (
 		`bs1p[a-z0-9]{38,58}|` + // Bitcoin Silver bech32m/Taproot (BTCS)
 		`[qp][a-z0-9]{40,42}|` + // Bitcoin Cash / Bitcoin Cash II / eCash CashAddr (short)
 		`bitcoincash:[qp][a-z0-9]{40,42}|` + // Bitcoin Cash CashAddr (full)
+		`(?:bitcoincash:)?p[a-z0-9]{60}|` + // Bitcoin Cash P2SH32 CashAddr (32-byte hash)
 		`bitcoincashii:[qp][a-z0-9]{40,42}|` + // Bitcoin Cash II CashAddr (full)
 		`ecash:[qp][a-z0-9]{40,42}` + // eCash (XEC) CashAddr (full)
 		`)$`)

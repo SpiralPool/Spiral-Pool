@@ -66,6 +66,20 @@ MESKONE0722 — https://github.com/MESKONE0722/Spiral-Pool
   - BCH2/BTCS install.sh integration (ports, RPC users, enable flags)
   - config/coins.manifest.yaml entries for BCH2 and BTCS
 
+echennells — https://github.com/echennells/Spiral-Pool
+  - v3.1.1 (issue #23): the Stratum V2 server never answered a channel open with
+    nominal_hash_rate 0.0, which the Mining Protocol (5.3.2) requires from a
+    proxy with no devices connected yet. Report, fix and regression tests:
+    commit 34b896e ("fix(stratum): accept SV2 opens with 0.0 hashrate"),
+    2026-12-09
+    https://github.com/echennells/Spiral-Pool/commit/34b896ef684d3a95c1703634fe1909b4fb5c762f
+    - v2/server.go: 0.0 opens the channel at the pool's starting difficulty;
+      NaN, infinite and negative rates are answered with
+      OpenMiningChannel.Error "invalid-nominal-hashrate"
+    - v2/types.go: the ErrCodeInvalidNominalHashrate code
+    - openchannel_hashrate_test.go, difficulty_negotiation_test.go and
+      types_test.go: both channel types, valid and refused rates
+
 ---
 
 ## Field Reports
@@ -102,9 +116,31 @@ W3dgraf — https://github.com/W3dgraf
     package is not needed on the Debian path: with an equivs dummy package in
     its place, the full installation completed without any change to install.sh.
 
+CyberAshven — https://github.com/CyberAshven
+  - v3.1.1 (issue #22): a Bitcoin Cash P2SH32 CashAddr was paid as P2SH to the
+    first 20 of its 32 hash bytes, so a block found with such an address would
+    have paid a script nobody can spend. Found by reading the coin code. The
+    report named the exact lines, gave a worked address with the wrong and the
+    correct script (now the regression test), pointed out the same reading in
+    bch2.go, and proposed both halves of the fix.
+
 ---
 
 ## Provenance Notes by Release
+
+v3.1.1 (Spiral Covenant) — bug-fix and daemon-update release
+  - Ported: commit 34b896e by echennells, credited above, applied as written.
+    Before use it was read in full and checked for hidden characters, new
+    dependencies, network calls and build or CI changes (none), and the
+    protocol rule it cites was confirmed in the Stratum V2 specification.
+  - The CashAddr fix is original to this repository, written from CyberAshven's
+    report, credited above; no code was supplied. The same defect in the eCash
+    decoder was found in-house while fixing it. No external reporter.
+  - The daemon updates (Bitcoin Core 32.2, Bitcoin Cash II 27.0.4, eCash
+    0.34.7) are in-house. Each pinned SHA256 was matched against a download
+    of the release. Bitcoin Core and eCash checksums were also checked against
+    the publishers' signatures; Bitcoin Cash II publishes unsigned checksums.
+  - Neither report contains personal information.
 
 v3.1.0 (Spiral Covenant) — feature and security release
   - All code in this release is original to this repository; nothing was

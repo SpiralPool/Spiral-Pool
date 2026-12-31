@@ -11,10 +11,12 @@
 # ║                                                                            ║
 # ╚════════════════════════════════════════════════════════════════════════════╝
 
-# ubuntu:24.04, NOT 26.04 like the other coin images — deliberate, and the only
-# image here that differs.
+# ubuntu:24.04, NOT 26.04 like the other coin images: the only image here that
+# differs. v27.0.4 no longer needs this. Its binaries link only glibc (2.27 or
+# newer) and libgcc_s, but the base and packages stay as they were, since 27.0.2
+# was tested on them. The history, for anyone tempted to go back:
 #
-# bitcoincashII v27.0.2 ships DYNAMICALLY linked binaries (the other coins ship
+# bitcoincashII v27.0.2 shipped DYNAMICALLY linked binaries (the other coins ship
 # self-contained Guix builds that do not care about the base). Those binaries
 # need libminiupnpc soname 17. Ubuntu 26.04 ships only libminiupnpc21 and has no
 # libminiupnpc17 at any version, so the daemon cannot load there at all:
@@ -29,7 +31,7 @@ FROM ubuntu:24.04
 
 LABEL maintainer="Spiral Miner"
 LABEL description="Bitcoin Cash II Node for Spiral Pool"
-ARG BCH2_VERSION=27.0.2
+ARG BCH2_VERSION=27.0.4
 
 # Interpolated rather than hardcoded, so it cannot drift out of step with the
 # ARG the way four sibling images did.
@@ -39,15 +41,15 @@ ENV DEBIAN_FRONTEND=noninteractive
 ENV TZ=UTC
 
 
-# SHA256 of the pinned release asset (12,271,331 bytes).
-# This project publishes no SHA256SUMS, so the digest was computed from the
-# release asset. Change-detector only — not an authenticity attestation.
+# SHA256 of the pinned release asset (18,282,774 bytes): from the SHA256SUMS of the
+# same GitLab release, matched by an independent download. That file is unsigned, so
+# this detects a change; it does not prove who built the file.
 # If you bump the version above you MUST bump this too — the build fails closed.
-ARG SHA256=d41465503f0322b2ab93e6f74621d08365d52f41136811c8cf39aeeb4866259f
+ARG SHA256=273f481dd419210428dfb0618e338980b26de7c57bcafd34ca853697f2088c90
 
 # Install dependencies
 #
-# The bitcoincashII v27 release binaries are DYNAMICALLY linked, unlike the
+# The bitcoincashII v27.0.2 release binaries were DYNAMICALLY linked, unlike the
 # self-contained Guix builds the other coins ship. Without these the image
 # builds perfectly and then every binary dies the moment it is exec'd:
 #
@@ -81,9 +83,9 @@ RUN useradd -r -m -s /bin/bash bitcoincashii \
 # Download and install Bitcoin Cash II
 # NOTE: Only x86_64 (amd64) is supported.
 # Release naming: the tag carries a leading "v" but the ASSET does not, and the
-# platform suffix is "linux64" -- not "linux-x86_64". Confirmed by listing the
-# release assets for tag v27.0.2 via the GitHub API: the eight published files
-# are linux64{,-qt}, linux-aarch64{,-qt}, osx-{arm64,x86_64} and win64{,-setup}.
+# platform suffix is "linux64" -- not "linux-x86_64".
+# The project left GitHub in December 2026 and its organization name there is free
+# for anyone to register: never point this back at GitHub. bch2.org links to GitLab.
 # An earlier "bitcoincashII-v${VERSION}-linux-x86_64.tar.gz" here 404'd, so this
 # image could not be built at all.
 WORKDIR /tmp
@@ -91,7 +93,7 @@ RUN if [ "$(dpkg --print-architecture)" != "amd64" ]; then \
         echo "ERROR: Only x86_64 (amd64) is supported." && exit 1; \
     fi \
     && wget -q --max-redirect=5 \
-       "https://github.com/BitcoincashII/bitcoincashII-core/releases/download/v${BCH2_VERSION}/bitcoincashII-${BCH2_VERSION}-linux64.tar.gz" \
+       "https://gitlab.com/bitcoincashii/bitcoincashII-core/-/releases/v${BCH2_VERSION}/downloads/bitcoincashII-${BCH2_VERSION}-linux64.tar.gz" \
     && echo "${SHA256}  bitcoincashII-${BCH2_VERSION}-linux64.tar.gz" | sha256sum -c - \
     && tar -tzf "bitcoincashII-${BCH2_VERSION}-linux64.tar.gz" > /dev/null \
     && tar -xzf "bitcoincashII-${BCH2_VERSION}-linux64.tar.gz" \

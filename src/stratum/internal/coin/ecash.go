@@ -129,28 +129,19 @@ func (c *ECashCoin) decodeCashAddr(address string) ([]byte, AddressType, error) 
 		return nil, AddressTypeUnknown, fmt.Errorf("CashAddr decode failed: %w", err)
 	}
 
-	if len(decoded) < 21 {
-		return nil, AddressTypeUnknown, fmt.Errorf("decoded CashAddr payload too short: %d bytes", len(decoded))
+	addrType, hash, err := splitCashAddrPayload(decoded)
+	if err != nil {
+		return nil, AddressTypeUnknown, err
 	}
 
-	versionByte := decoded[0]
-	hash := decoded[1:21]
-
-	// Version byte encoding: bits 7-3 = address type, bits 2-0 = hash size
-	addrTypeBits := (versionByte >> 3) & 0x1f
-	switch addrTypeBits {
-	case 0x00: // P2PKH
-		if len(hash) != 20 {
-			return nil, AddressTypeUnknown, fmt.Errorf("P2PKH hash must be 20 bytes, got %d", len(hash))
-		}
+	// eCash has no P2SH32: any hash that is not 20 bytes is refused, not truncated.
+	switch {
+	case addrType == cashAddrTypeP2PKH && len(hash) == 20:
 		return hash, AddressTypeP2PKH, nil
-	case 0x01: // P2SH
-		if len(hash) != 20 {
-			return nil, AddressTypeUnknown, fmt.Errorf("P2SH hash must be 20 bytes, got %d", len(hash))
-		}
+	case addrType == cashAddrTypeP2SH && len(hash) == 20:
 		return hash, AddressTypeP2SH, nil
 	default:
-		return nil, AddressTypeUnknown, fmt.Errorf("unsupported CashAddr type bits: 0x%02x", addrTypeBits)
+		return nil, AddressTypeUnknown, fmt.Errorf("unsupported CashAddr: type %d with a %d-byte hash", addrType, len(hash))
 	}
 }
 

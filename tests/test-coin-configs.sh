@@ -512,7 +512,7 @@ test_btc() {
     local coin="btc"
     # Bitcoin Core, matching the pin in coin-upgrade.sh / install.sh. Never Knots:
     # knots20260508 and later enforce BIP-110 (RDTS) and follow the minority chain.
-    local url="https://bitcoincore.org/bin/bitcoin-core-32.1/bitcoin-32.1-${ARCH_SUFFIX}.tar.gz"
+    local url="https://bitcoincore.org/bin/bitcoin-core-32.2/bitcoin-32.2-${ARCH_SUFFIX}.tar.gz"
     local rpc_user="spiralbtc"
     local rpc_pass=$(gen_rpc_pass)
     local rpc_port=8332
@@ -1087,7 +1087,7 @@ EOF
 
 test_xec() {
     local coin="xec"
-    local url="https://github.com/Bitcoin-ABC/bitcoin-abc/releases/download/v0.34.3/bitcoin-abc-0.34.3-${ARCH_SUFFIX}.tar.gz"
+    local url="https://github.com/Bitcoin-ABC/bitcoin-abc/releases/download/v0.34.7/bitcoin-abc-0.34.7-${ARCH_SUFFIX}.tar.gz"
     local rpc_user="spiralxec"
     local rpc_pass=$(gen_rpc_pass)
     local rpc_port=9004

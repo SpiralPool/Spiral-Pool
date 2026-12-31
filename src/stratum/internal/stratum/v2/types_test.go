@@ -215,6 +215,7 @@ func TestErrorCodeStrings(t *testing.T) {
 		{"protocol-version-mismatch", ErrCodeProtocolVersionMismatch},
 		{"unknown-user", ErrCodeUnknownUser},
 		{"max-target-out-of-range", ErrCodeMaxTargetOutOfRange},
+		{"invalid-nominal-hashrate", ErrCodeInvalidNominalHashrate},
 		{"invalid-channel-id", ErrCodeInvalidChannelID},
 		{"stale-share", ErrCodeStaleShare},
 		{"difficulty-too-low", ErrCodeDifficultyTooLow},

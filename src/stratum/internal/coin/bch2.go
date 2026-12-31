@@ -10,7 +10,7 @@
 //
 // References:
 // - https://bch2.org
-// - https://github.com/BitcoincashII/bitcoincashII-core
+// - https://gitlab.com/bitcoincashii/bitcoincashII-core
 package coin
 
 import (
@@ -74,9 +74,10 @@ func (c *BitcoinCashIICoin) DecodeAddress(address string) ([]byte, AddressType, 
 		return nil, AddressTypeUnknown, fmt.Errorf("empty address")
 	}
 
-	// CashAddr format (bitcoincashii: for mainnet)
+	// CashAddr format (bitcoincashii: for mainnet, bchreg: for regtest from v27.0.4)
 	addrLower := strings.ToLower(address)
 	if strings.HasPrefix(addrLower, BCH2CashAddrPrefix) ||
+		strings.HasPrefix(addrLower, "bchreg:") ||
 		strings.HasPrefix(addrLower, "q") ||
 		strings.HasPrefix(addrLower, "p") {
 		return c.decodeCashAddr(address)
@@ -151,21 +152,19 @@ func (c *BitcoinCashIICoin) decodeCashAddr(address string) ([]byte, AddressType,
 		return nil, AddressTypeUnknown, err
 	}
 
-	if len(data) < 21 {
-		return nil, AddressTypeUnknown, fmt.Errorf("invalid CashAddr data length")
+	addrType, hash, err := splitCashAddrPayload(data)
+	if err != nil {
+		return nil, AddressTypeUnknown, err
 	}
 
-	versionByte := data[0]
-	hash := data[1:21]
-
-	addrType := versionByte & 0x78
-	switch addrType {
-	case 0x00: // P2PKH (q...)
+	// Only 20-byte hashes are paid to: any other size is refused, not truncated.
+	switch {
+	case addrType == cashAddrTypeP2PKH && len(hash) == 20: // q...
 		return hash, AddressTypeP2PKH, nil
-	case 0x08: // P2SH (p...)
+	case addrType == cashAddrTypeP2SH && len(hash) == 20: // p...
 		return hash, AddressTypeP2SH, nil
 	default:
-		return nil, AddressTypeUnknown, fmt.Errorf("unknown CashAddr type: 0x%02x", versionByte)
+		return nil, AddressTypeUnknown, fmt.Errorf("unsupported CashAddr: type %d with a %d-byte hash", addrType, len(hash))
 	}
 }
 

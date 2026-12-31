@@ -46,6 +46,8 @@ func TestValidAddressPattern(t *testing.T) {
 		// Bitcoin Cash addresses (q/p + 40-42 lowercase alphanumeric)
 		{"BCH CashAddr short", "qpm2qsznhks23z7629mms6s4cwef74vcwvy22gdx6a", true},
 		{"BCH CashAddr full", "bitcoincash:qpm2qsznhks23z7629mms6s4cwef74vcwvy22gdx6a", true},
+		{"BCH P2SH32 short", "pvqqzqsrqszsvpcgpy9qkrqdpc83qygjzv2p29shrqv35xcur50p7h2c7ctj5", true},
+		{"BCH P2SH32 full", "bitcoincash:pvqqzqsrqszsvpcgpy9qkrqdpc83qygjzv2p29shrqv35xcur50p7h2c7ctj5", true},
 
 		// Bitcoin Cash II (BCH2) addresses — same payload format, different prefix
 		{"BCH2 CashAddr short", "qpm2qsznhks23z7629mms6s4cwef74vcwvy22gdx6a", true},

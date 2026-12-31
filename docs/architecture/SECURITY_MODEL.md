@@ -132,4 +132,4 @@ Prometheus metrics endpoint (`/metrics` on port 9100) is protected by `SPIRAL_ME
 
 ---
 
-*Spiral Pool — Spiral Covenant 3.1.0*
+*Spiral Pool — Spiral Covenant 3.1.1*

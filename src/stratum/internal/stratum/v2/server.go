@@ -612,13 +612,16 @@ func (s *Server) handleOpenExtendedMiningChannel(session *Session, payload []byt
 func (s *Server) openChannel(session *Session, msg *OpenStandardMiningChannel, extended bool, minExtranonceSize uint16) error {
 	// SECURITY: Validate nominal hashrate to prevent NaN/Inf poisoning
 	// Malicious clients could send IEEE 754 special values (NaN, Inf) which would
-	// propagate through difficulty calculations and corrupt pool state
-	if math.IsNaN(float64(msg.NominalHashRate)) || math.IsInf(float64(msg.NominalHashRate), 0) || msg.NominalHashRate <= 0 {
+	// propagate through difficulty calculations and corrupt pool state.
+	// 0.0 is valid: a proxy MUST send it while no mining devices are connected yet
+	// (Mining Protocol 5.3.2), and the channel opens at the pool's own starting
+	// difficulty. A refused open is answered, as the client waits for a reply.
+	if hr := float64(msg.NominalHashRate); math.IsNaN(hr) || math.IsInf(hr, 0) || hr < 0 {
 		s.logger.Warnw("Invalid nominal hashrate rejected",
 			"id", session.ID,
 			"hashrate", msg.NominalHashRate,
 		)
-		return fmt.Errorf("invalid nominal hashrate: %v", msg.NominalHashRate)
+		return s.sendOpenChannelError(session, msg.RequestID, ErrCodeInvalidNominalHashrate)
 	}
 
 	// SECURITY: Validate user identity to prevent injection attacks

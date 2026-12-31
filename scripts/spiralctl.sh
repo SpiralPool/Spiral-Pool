@@ -35,7 +35,7 @@ fi
 
 INSTALL_DIR="${INSTALL_DIR:-/spiralpool}"
 VERSION="$(cat "$INSTALL_DIR/VERSION" 2>/dev/null | tr -d '[:space:]')"
-VERSION="${VERSION:-3.1.0}"
+VERSION="${VERSION:-3.1.1}"
 CONFIG_FILE="$INSTALL_DIR/config/config.yaml"
 POOL_USER="${POOL_USER:-spiraluser}"
 
@@ -4917,7 +4917,7 @@ _upgrade_usage() {
     echo "  spiralctl upgrade check"
     echo "  spiralctl upgrade"
     echo "  spiralctl upgrade --sentinel-only"
-    echo "  spiralctl upgrade --from ~/Spiral-Pool-3.1.0"
+    echo "  spiralctl upgrade --from ~/Spiral-Pool-3.1.1"
 }
 
 cmd_upgrade() {

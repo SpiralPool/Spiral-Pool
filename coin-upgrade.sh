@@ -3,7 +3,7 @@
 # SPDX-FileCopyrightText: Copyright (c) 2026 Spiral Pool Contributors
 #
 # coin-upgrade.sh — Spiral Pool Coin Daemon Upgrade Utility
-#                   V3.1.0-SPIRAL_COVENANT
+#                   V3.1.1-SPIRAL_COVENANT
 #
 # Upgrades coin node binaries in-place. Touches ONLY the binary for every coin,
 # wallets/blockchain data/pool settings are NEVER deleted.
@@ -89,9 +89,9 @@ fi
 
 # ── Target versions — keep in sync with install.sh lines 41-46 ────────────────
 declare -A COIN_TARGET=(
-    [BTC]="32.1"            # Bitcoin Core — see download_BTC() for why not Knots
+    [BTC]="32.2"            # Bitcoin Core — see download_BTC() for why not Knots
     [BCH]="29.2.0"
-    [BCH2]="27.0.2"         # Bitcoin Cash II — binary release
+    [BCH2]="27.0.4"         # Bitcoin Cash II — binary release
     [BC2]="31.1.0"
     [BTCS]="31.1.3"         # Bitcoin Silver — binary release (tag version31.1.3)
     [DGB]="9.26.7"
@@ -106,7 +106,7 @@ declare -A COIN_TARGET=(
     [SYS]="5.1.3"
     [XMY]="0.18.1.0"
     [FBTC]="0.4.0"
-    [XEC]="0.34.3"    # ecash-node (Bitcoin ABC)
+    [XEC]="0.34.7"    # ecash-node (Bitcoin ABC)
 )
 
 # Where each coin publishes its releases, for the "is anything newer out?" check.
@@ -128,9 +128,10 @@ declare -A COIN_TARGET=(
 # "Linux" rather than an exact file name, because each project names its builds
 # its own way: x86_64-linux-gnu, linux64, Linux-CLI, Catcoin-Linux.zip.
 #
-# Three source types, matching how each project actually publishes binaries:
+# Four source types, matching how each project actually publishes binaries:
 #   gh:<owner>/<repo>    GitHub releases; the newest final (not draft, not
 #                        prerelease) release with a Linux asset
+#   gl:<group>/<repo>    the same for GitLab releases
 #   idx:<url>|<prefix>   an HTTP directory index of "<prefix><version>/" folders;
 #                        the newest folder that lists a Linux file
 #   dl:<url>|<prefix>    a download page linking files directly; the newest
@@ -138,11 +139,11 @@ declare -A COIN_TARGET=(
 #
 # Point each coin at wherever its Linux binaries come from, which is also where
 # download_<COIN> fetches them: GitHub for most, bitcoincore.org for Bitcoin,
-# namecoin.org for Namecoin.
+# namecoin.org for Namecoin, GitLab for Bitcoin Cash II.
 declare -A COIN_UPSTREAM=(
     [BTC]="idx:https://bitcoincore.org/bin/|bitcoin-core-"   # binaries live here, not GitHub
     [BCH]="gh:bitcoin-cash-node/bitcoin-cash-node"
-    [BCH2]="gh:BitcoincashII/bitcoincashII-core"
+    [BCH2]="gl:bitcoincashii/bitcoincashII-core"        # its GitHub organization is gone; bch2.org links here
     [BC2]="gh:Bitcoin-II/BitcoinII-Core"
     [BTCS]="gh:bitcoin-silver/core"                     # tags read "version31.1.3"
     [DGB]="gh:DigiByte-Core/digibyte"
@@ -170,7 +171,7 @@ UPSTREAM_CACHE_TTL="${UPSTREAM_CACHE_TTL:-86400}"
 # MINOR  = may need reindex; check release notes
 # MAJOR  = reindex almost certainly required; use --reindex
 declare -A COIN_RISK=(
-    [BTC]="MAJOR"   # Bitcoin Knots → Bitcoin Core 32.1. Knots builds carrying the
+    [BTC]="MAJOR"   # Bitcoin Knots → Bitcoin Core 32.2. Knots builds carrying the
                     # knots20260508 datestamp enforce BIP-110 (RDTS) and follow the
                     # minority chain that split at block 961,632 on 2026-08-08.
                     # Blocks found there are unlikely to have value. Knots and Core
@@ -180,6 +181,8 @@ declare -A COIN_RISK=(
                     # binary swap: no consensus change, no reindex, no RPC change the
                     # pool uses. 32.0 was tagged but never released. A txindex rebuilt
                     # under 32 cannot be read by 31; nothing else blocks a rollback.
+                    # 32.2 is a maintenance release on 32.1 (network, index and wallet
+                    # fixes): binary swap, no reindex. MAJOR stays for nodes still on Knots.
                     # Bitcoin Core 32.1 bump contributed by Beniram Khuraijam
                     # (bkhuraijam/Spiral-Pool@60edb09).
     [BCH]="PATCH"   # 29.2.0 — Schnorr signing by default, RPC/perf work, new
@@ -188,10 +191,12 @@ declare -A COIN_RISK=(
                     # Spiral Pool BCH config did -- see COIN_REMOVED_OPTIONS. 29.0.0
                     # already carries the 15 May 2026 consensus rules, so a node on
                     # it is still valid; no reindex.
-    [BCH2]="NONE"   # 27.0.2 — current, and it is the chain-split fix: v27.0.0 crashed
-                    # at block 58595 on a CashToken deserialization bug and produced a
-                    # shadow chain. A node still on 27.0.0/27.0.1 needs -reindex or a
-                    # resync, not just this binary swap.
+    [BCH2]="MAJOR"  # CONSENSUS, ALREADY ACTIVE. 27.0.4 changes the rules from block 92,736
+                    # (27.0.2 also switches its difficulty half-life there), so a 27.0.2 or
+                    # 27.0.3 node follows a different chain. The chain has PASSED that height
+                    # (tip 96,676 on 2026-12-31). Upgrade 10 follows at block 96,721.
+                    # Upstream requires a full -reindex when upgrading past the fork, so
+                    # upgrade_coin always reindexes BCH2 when it is below the target.
     [BC2]="MAJOR"   # CONSENSUS, ALREADY ACTIVE. 31.1.0 hard-forks at height 57,750:
                     # ShockWave per-block difficulty, replay-protected sighash, and data
                     # rules (one OP_RETURN per tx, bare multisig and inscriptions banned).
@@ -258,7 +263,9 @@ declare -A COIN_RISK=(
                     # the network, node operators must update to version 0.34.x" first.
                     # 0.34.1–0.34.3 are bug-fix releases on 0.34.0 with no consensus
                     # change (0.34.1 fixes a walletnotify command-injection; 0.34.3
-                    # raises the minimum P2P protocol version). Binary swap, no reindex.
+                    # raises the minimum P2P protocol version). 0.34.4–0.34.7 add a
+                    # checkpoint after the 15 Nov 2026 upgrade and more fixes, also with no
+                    # consensus change. Binary swap, no reindex.
 )
 
 # Config options the TARGET version no longer accepts. A daemon that finds one
@@ -558,12 +565,13 @@ _wget() {
     wget -q --show-progress --tries=3 --timeout=60 "$@"
 }
 
-# Bitcoin Core 32.1 release checksum, x86_64-linux-gnu tarball.
+# Bitcoin Core 32.2 release checksum, x86_64-linux-gnu tarball.
 #
-# Provenance: https://bitcoincore.org/bin/bitcoin-core-32.1/SHA256SUMS (whose
-# .asc verifies with good signatures from achow101, fanquake and willcl-ark).
+# Provenance: https://bitcoincore.org/bin/bitcoin-core-32.2/SHA256SUMS (whose
+# .asc verifies with good signatures from
+# achow101, fanquake, hebasto and willcl-ark).
 # Cross-verified byte-for-byte against the Guix attestations in
-# https://github.com/bitcoin-core/guix.sigs (32.1/: achow101, fanquake, hebasto,
+# https://github.com/bitcoin-core/guix.sigs (32.2/: achow101, fanquake, hebasto,
 # willcl-ark). All sources agree.
 #
 # This is Bitcoin Core, not Bitcoin Knots. Knots builds whose version carries the
@@ -571,14 +579,16 @@ _wget() {
 # that split from Bitcoin at block 961,632 on 2026-08-08. Do not reintroduce a
 # Knots download here, and do not resolve this version dynamically — a
 # latest-resolver is exactly how an operator drifts onto an enforcing build.
-BITCOIN_CORE_SHA256="61545c17c3120fb7412f896d248b11993af04ec8817aad3649c55b2afb044963"
+BITCOIN_CORE_SHA256="e0e6c28d2e692fc1ba9f8c2878bf34af58fbbef675c6b5f5eec144ff6b3a1294"
 
 # Release asset checksums for coins that publish no signed checksum file. Each is
-# the SHA256 GitHub records for the release asset, matched against an independent
-# download of it. They belong to the versions in COIN_TARGET: bump both together,
+# the SHA256 GitHub records for the release asset (for BCH2, the one in the unsigned
+# SHA256SUMS of its GitLab release), matched against an independent download of it.
+# They belong to the versions in COIN_TARGET: bump both together,
 # or the download is refused. install.sh and docker/Dockerfile.<coin> pin the same
 # values (tests/test_script_integrity.sh checks they agree).
 declare -A COIN_SHA256=(
+    [BCH2]="273f481dd419210428dfb0618e338980b26de7c57bcafd34ca853697f2088c90"  # bitcoincashII-27.0.4-linux64.tar.gz
     [BC2]="78a88df783c2e15d09ea73c05065f7477cad34086b6e995991f7adeae781603f"   # BitcoinII-v31.1-Linux-CLI.tar.gz (31.1.0)
     [BTCS]="6743ecef53501687574a5f761ddb41dcce960953e0e0b6ef362ab69268767c4c"  # bitcoinsilver-31.1.3-x86_64-linux-gnu.tar.gz
     [FBTC]="26f44e52e8d720c44cfb6954a900f2e5042d0c9d8285d4252916fce958a1d90f"  # fractald-0.4.0-x86_64-linux-gnu.tar.gz
@@ -647,13 +657,12 @@ download_BCH() {
 download_BCH2() {
     local arch="$1" ver="${COIN_TARGET[BCH2]}"
     # Asset name has NO "v" prefix and uses "linux64", not "linux-x86_64".
-    # The old form 404'd, so this upgrade could never run — which matters more
-    # than usual: v27.0.2 is a chain-split fix (a CashToken deserialization bug
-    # crashed v27.0.0 nodes at block 58595 and produced a shadow chain), and
-    # v27.0.0/v27.0.1 were replaced upstream with DO-NOT-USE placeholders.
+    # The project left GitHub in December 2026 and its organization name there is
+    # free for anyone to register: never point this back at GitHub.
     local fn="bitcoincashII-${ver}-linux64.tar.gz"
     cd "$WORK_DIR"
-    _wget -O "$fn" "https://github.com/BitcoincashII/bitcoincashII-core/releases/download/v${ver}/${fn}" || return 1
+    _wget -O "$fn" "https://gitlab.com/bitcoincashii/bitcoincashII-core/-/releases/v${ver}/downloads/${fn}" || return 1
+    _verify_sha256 BCH2 "$fn" || return 1
     tar -xzf "$fn" || return 1
     ls -d bitcoincashII-* 2>/dev/null | head -1 || echo "."
 }
@@ -1527,6 +1536,17 @@ upgrade_coin() {
         log_warn "Nothing was changed. Upgrade Spiral Pool to a release that targets"
         log_warn "${installed_ver} or later:  sudo /spiralpool/upgrade.sh"
         return 0
+    fi
+
+    # BCH2 forked at block 92,736. A node below the target crossed that height on
+    # other rules, or validated those blocks under them, and upstream says a binary
+    # swap or -reindex-chainstate is not enough. Without this the node starts
+    # cleanly and stays on the wrong chain.
+    if [[ "$coin" == "BCH2" && "$do_reindex" != "true" ]]; then
+        do_reindex="true"
+        log_warn "BCH2 changed its rules at block 92,736; ${installed_ver} follows a different chain."
+        log_warn "This upgrade rebuilds the block index (-reindex). Wallets are kept."
+        log_warn "A pruned node downloads the chain again."
     fi
 
     # ── Summary ───────────────────────────────────────────────────────────────
@@ -2734,6 +2754,42 @@ for _, tag in sorted(ok, reverse=True):
     return 1
 }
 
+# GitLab releases API: the same question, for a project that left GitHub (Bitcoin
+# Cash II). GitLab has no prerelease flag, so _is_stable_version alone filters
+# release candidates; a release dated in the future (upcoming_release) is skipped.
+_upstream_gl() {
+    local repo="$1" body tag ver
+    body=$(_http_get "https://gitlab.com/api/v4/projects/${repo//\//%2F}/releases?per_page=30") || return 1
+    [[ -z "$body" ]] && return 1
+    command -v python3 >/dev/null 2>&1 || return 1
+    while read -r tag; do
+        tag="${tag%$'\r'}"
+        [[ -z "$tag" ]] && continue
+        ver=$(_tag_to_version "$tag")
+        if _is_stable_version "$ver"; then
+            printf '%s' "$ver"
+            return 0
+        fi
+    done < <(printf '%s' "$body" | python3 -c '
+import json, re, sys
+try:
+    releases = json.load(sys.stdin)
+except ValueError:
+    sys.exit(0)
+ok = []
+for r in releases if isinstance(releases, list) else []:
+    if not isinstance(r, dict) or r.get("upcoming_release"):
+        continue
+    links = (r.get("assets") or {}).get("links") or []
+    if any(re.search("linux", str(a.get("name", "")), re.I)
+           for a in links if isinstance(a, dict)):
+        ok.append((str(r.get("released_at") or ""), str(r.get("tag_name") or "")))
+for _, tag in sorted(ok, reverse=True):
+    print(tag)
+' 2>/dev/null)
+    return 1
+}
+
 # An HTTP directory index of "<prefix><version>/" folders, for projects that do
 # not publish on GitHub: the newest folder that actually holds a Linux build.
 #
@@ -2831,6 +2887,7 @@ _upstream_latest() {
     local ver=""
     case "$src" in
         gh:*)  ver=$(_upstream_gh  "${src#gh:}")  || return 1 ;;
+        gl:*)  ver=$(_upstream_gl  "${src#gl:}")  || return 1 ;;
         idx:*) ver=$(_upstream_idx "${src#idx:}") || return 1 ;;
         dl:*)  ver=$(_upstream_dl  "${src#dl:}")  || return 1 ;;
         *)     ver=$(_upstream_gh  "$src")        || return 1 ;;   # bare = GitHub
@@ -3071,7 +3128,7 @@ print_banner() {
     echo ""
     echo -e "${CYAN}╔══════════════════════════════════════════════════════════════╗${NC}"
     echo -e "${CYAN}║${NC}${WHITE}         SPIRAL POOL — COIN DAEMON UPGRADE UTILITY            ${NC}${CYAN}║${NC}"
-    echo -e "${CYAN}║${NC}${DIM}                       V3.1.0-SPIRAL_COVENANT                 ${NC}${CYAN}║${NC}"
+    echo -e "${CYAN}║${NC}${DIM}                       V3.1.1-SPIRAL_COVENANT                 ${NC}${CYAN}║${NC}"
     echo -e "${CYAN}╠══════════════════════════════════════════════════════════════╣${NC}"
     echo -e "${CYAN}║${NC}  ${YELLOW}⚠  Manual operation — never run via automation${NC}              ${CYAN}║${NC}"
     echo -e "${CYAN}║${NC}  ${DIM}Only the daemon binary is replaced. Config, wallets,${NC}        ${CYAN}║${NC}"

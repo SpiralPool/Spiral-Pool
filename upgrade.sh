@@ -5160,7 +5160,7 @@ echo -e "${CYAN}             ░███${NC}"
 echo -e "${CYAN}             █████${NC}"
 echo -e "${CYAN}            ░░░░░${NC}"
 echo -e "                                 ${MAGENTA}Multi-Algorithm Solo Mining Pool${NC}"
-echo -e "                                     ${DIM}V3.1.0 — SPIRAL COVENANT${NC}"
+echo -e "                                     ${DIM}V3.1.1 — SPIRAL COVENANT${NC}"
 echo ""
 echo -e "  ${POOL_C}${POOL_I}${NC} Stratum    ${POOL_C}${POOL_P}${NC}   ${DASH_C}${DASH_I}${NC} Dashboard   ${DASH_C}${DASH_P}${NC}   ${SENT_C}${SENT_I}${NC} Sentinel   ${SENT_C}${SENT_P}${NC}"
 [ -n "$COIN_LINE" ] && echo -e " ${COIN_LINE}"
@@ -6105,7 +6105,7 @@ _dgb_before_thaw_day() {
 
 # True when the XEC node in <upgrade_lines> is below 0.34.0 (or its version is
 # unknown), i.e. it lacks the 15 Nov 2026 network-upgrade rules. A node already
-# on 0.34.x has them; 0.34.3 is a maintenance release on top.
+# on 0.34.x has them; 0.34.7 is a maintenance release on top.
 _xec_before_034() {
     local inst
     inst=$(awk '$1=="XEC"{print $2; exit}' <<< "$1")
@@ -6113,6 +6113,17 @@ _xec_before_034() {
     inst="${inst%%-*}"
     [[ "$inst" =~ ^[0-9]+(\.[0-9]+)*$ ]] || return 0
     [[ "$inst" != "0.34.0" && "$(printf '%s\n%s\n' "$inst" "0.34.0" | sort -V | head -1)" == "$inst" ]]
+}
+
+# True unless the BTC node in <upgrade_lines> is already on Bitcoin Core 32.1 or
+# newer. Bitcoin Knots versions carry a "knots" suffix and older or unreadable ones
+# may be Knots too, so all of those still get the minority-chain warning.
+_btc_before_core_321() {
+    local inst
+    inst=$(awk '$1=="BTC"{print $2; exit}' <<< "$1")
+    inst="${inst#v}"
+    [[ "$inst" =~ ^[0-9]+(\.[0-9]+)*$ ]] || return 0
+    [[ "$inst" != "32.1" && "$(printf '%s\n%s\n' "$inst" "32.1" | sort -V | head -1)" == "$inst" ]]
 }
 
 show_summary() {
@@ -6286,26 +6297,41 @@ show_summary() {
             fi
             # eCash: Bitcoin ABC's 15 Nov 2026 network upgrade requires 0.34.x, and a
             # node left on 0.33.x stops following the network. The target is now
-            # 0.34.3, a bug-fix release on 0.34.0: a node already on 0.34.x is told
+            # 0.34.7, a bug-fix release on 0.34.0: a node already on 0.34.x is told
             # it is recommended, not required.
             if grep -q '^XEC ' <<< "$upgrade_lines"; then
                 echo
                 if _xec_before_034 "$upgrade_lines"; then
-                    echo -e "${RED}  ⚠  eCash (XEC) v0.34.3 — REQUIRED: the 15 Nov 2026 12:00 UTC upgrade needs 0.34.x${NC}"
+                    echo -e "${RED}  ⚠  eCash (XEC) v0.34.7 — REQUIRED: the 15 Nov 2026 12:00 UTC upgrade needs 0.34.x${NC}"
                     echo -e "     Bitcoin ABC's network upgrade activates then. A node still on 0.33.x"
                     echo -e "     falls out of sync with the network. In-place binary swap — no reindex."
                 else
-                    echo -e "${CYAN}  ℹ  eCash (XEC) v0.34.3 — bug-fix release, recommended${NC}"
-                    echo -e "     This node already runs 0.34.x, which has the 15 Nov 2026 rules. 0.34.3"
+                    echo -e "${CYAN}  ℹ  eCash (XEC) v0.34.7 — bug-fix release, recommended${NC}"
+                    echo -e "     This node already runs 0.34.x, which has the 15 Nov 2026 rules. 0.34.7"
                     echo -e "     adds no activation. In-place binary swap — no reindex."
                 fi
+            fi
+            # Bitcoin Cash II forked at block 92,736 and that height has passed: a node
+            # below 27.0.4 looks healthy while mining a chain the network left.
+            if grep -q '^BCH2 ' <<< "$upgrade_lines"; then
+                echo
+                echo -e "${RED}  ⚠  Bitcoin Cash II (BCH2) v27.0.4: REQUIRED NOW${NC}"
+                echo -e "     BCH2 changed its rules at block 92,736 (December 2026). An older node follows"
+                echo -e "     a different chain, so blocks it finds there are not on the BCH2 network."
+                echo -e "     coin-upgrade.sh installs v27.0.4 and rebuilds the block index (-reindex);"
+                echo -e "     a pruned node downloads the chain again. Wallets are kept."
+            fi
+            if grep -q '^BTC ' <<< "$upgrade_lines" && ! _btc_before_core_321 "$upgrade_lines"; then
+                echo
+                echo -e "${CYAN}  ℹ  Bitcoin (BTC) Core v32.2: maintenance release, recommended${NC}"
+                echo -e "     Network, index and wallet fixes on 32.1. In-place binary swap, no reindex."
             fi
             # Bitcoin: this is not a routine version bump. Spiral Pool shipped
             # Bitcoin Knots, and knots20260508+ builds enforce BIP-110 (RDTS),
             # following the minority chain that split at block 961,632 on
             # 2026-08-08. Such a node behaves normally in every visible way while
             # mining blocks that have no value, so say plainly what is at stake.
-            if grep -q '^BTC ' <<< "$upgrade_lines"; then
+            if grep -q '^BTC ' <<< "$upgrade_lines" && _btc_before_core_321 "$upgrade_lines"; then
                 echo
                 echo -e "${RED}  ⚠  Bitcoin (BTC) — READ THIS BEFORE SKIPPING${NC}"
                 echo -e "     Spiral Pool previously shipped Bitcoin Knots. Knots builds dated"
@@ -6411,13 +6437,19 @@ PYEOF
     fi
     if grep -q '^XEC ' <<< "$upgrade_lines"; then
         if _xec_before_034 "$upgrade_lines"; then
-            coin_lines+="\n🔴 **eCash 0.34.x is REQUIRED for the 15 Nov 2026 12:00 UTC network upgrade** (target: v0.34.3). A node still on 0.33.x falls out of sync with the network. In-place binary swap (no reindex).\n"
+            coin_lines+="\n🔴 **eCash 0.34.x is REQUIRED for the 15 Nov 2026 12:00 UTC network upgrade** (target: v0.34.7). A node still on 0.33.x falls out of sync with the network. In-place binary swap (no reindex).\n"
         else
-            coin_lines+="\nℹ **eCash v0.34.3** is a bug-fix release: this node's 0.34.x already has the 15 Nov 2026 rules. No activation, no reindex.\n"
+            coin_lines+="\nℹ **eCash v0.34.7** is a bug-fix release: this node's 0.34.x already has the 15 Nov 2026 rules. No activation, no reindex.\n"
         fi
     fi
-    if grep -q '^BTC ' <<< "$upgrade_lines"; then
-        coin_lines+="\n🔴 **Bitcoin: ACT ON THIS ONE.** Spiral Pool previously shipped Bitcoin Knots. Knots builds dated knots20260508 or later enforce BIP-110 (RDTS) and follow a minority chain that split away from Bitcoin on 8 August 2026 at block 961,632. That chain has produced a handful of blocks and its coins are not traded anywhere. A node on it looks completely healthy — shares validate, hashrate reads normal — but any block you find is worth nothing. This stack upgrade does NOT fix it — coin daemons are never touched here. Run coin-upgrade.sh to replace Knots with Bitcoin Core 31.1; it then verifies your node is on the majority chain and repairs it if not. Until that passes the pool refuses to mine BTC, so no electricity is wasted meanwhile.\n"
+    if grep -q '^BCH2 ' <<< "$upgrade_lines"; then
+        coin_lines+="\n🔴 **Bitcoin Cash II v27.0.4 is REQUIRED NOW.** BCH2 changed its rules at block 92,736 (December 2026). An older node follows a different chain, so blocks it finds there are not on the BCH2 network. coin-upgrade.sh installs v27.0.4 and rebuilds the block index (-reindex); a pruned node downloads the chain again. Wallets are kept.\n"
+    fi
+    if grep -q '^BTC ' <<< "$upgrade_lines" && ! _btc_before_core_321 "$upgrade_lines"; then
+        coin_lines+="\nℹ **Bitcoin Core v32.2** is a maintenance release on 32.1: network, index and wallet fixes. In-place binary swap, no reindex.\n"
+    fi
+    if grep -q '^BTC ' <<< "$upgrade_lines" && _btc_before_core_321 "$upgrade_lines"; then
+        coin_lines+="\n🔴 **Bitcoin: ACT ON THIS ONE.** Spiral Pool previously shipped Bitcoin Knots. Knots builds dated knots20260508 or later enforce BIP-110 (RDTS) and follow a minority chain that split away from Bitcoin on 8 August 2026 at block 961,632. That chain has produced a handful of blocks and its coins are not traded anywhere. A node on it looks completely healthy — shares validate, hashrate reads normal — but any block you find is worth nothing. This stack upgrade does NOT fix it — coin daemons are never touched here. Run coin-upgrade.sh to replace Knots with Bitcoin Core 32.2; it then verifies your node is on the majority chain and repairs it if not. Until that passes the pool refuses to mine BTC, so no electricity is wasted meanwhile.\n"
     fi
 
     local embed
@@ -6436,7 +6468,7 @@ embed = {
         "```\nsudo /spiralpool/scripts/coin-upgrade.sh\n```"
     ),
     "color": 0xFF6B35,
-    "footer": {"text": "Spiral Pool v3.1.0 — Spiral Covenant  •  coin-upgrade.sh handles the chain resync risk"}
+    "footer": {"text": "Spiral Pool v3.1.1 — Spiral Covenant  •  coin-upgrade.sh handles the chain resync risk"}
 }
 print(json.dumps(embed))
 PYEOF

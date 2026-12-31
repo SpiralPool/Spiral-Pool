@@ -258,9 +258,9 @@ setup_coin() {
             # enforce BIP-110/RDTS and follow the minority chain. Regtest is a local
             # throwaway chain so this cannot mine the wrong chain, but keeping the
             # dev daemon aligned with production avoids surprising behaviour drift.)
-            DAEMON_VERSION="32.1"
-            DOWNLOAD_URL="https://bitcoincore.org/bin/bitcoin-core-32.1/bitcoin-32.1-${ARCH_SUFFIX}.tar.gz"
-            TARBALL_DIR="bitcoin-32.1"
+            DAEMON_VERSION="32.2"
+            DOWNLOAD_URL="https://bitcoincore.org/bin/bitcoin-core-32.2/bitcoin-32.2-${ARCH_SUFFIX}.tar.gz"
+            TARBALL_DIR="bitcoin-32.2"
             ;;
         bch)
             COIN_SYMBOL=BCH; COIN_NAME="Bitcoin Cash"; COIN_ALGO=sha256d
@@ -291,14 +291,14 @@ setup_coin() {
             POOL_ID=bch2_sha256_1; DATA_DIR=.bitcoincashii
             DAEMON_LOG=bitcoincashIId-regtest.log; DAEMON_STARTUP=bitcoincashIId-startup.log
             PKILL_PATTERN="bitcoincashiid.*regtest"
-            GITHUB_URL="https://github.com/BitcoincashII/bitcoincashII-core"
+            GITHUB_URL="https://gitlab.com/bitcoincashii/bitcoincashII-core"
             # bitcoincashII is Bitcoin Core 27 underneath and rejects a call with
             # no segwit rule (error -8), whatever the name suggests.
             GBT_RULES='["segwit"]'
             # Auto-install info
-            DAEMON_VERSION="27.0.2"
-            DOWNLOAD_URL="https://github.com/BitcoincashII/bitcoincashII-core/releases/download/v27.0.2/bitcoincashII-27.0.2-linux64.tar.gz"
-            TARBALL_DIR="bitcoincashII-27.0.2-linux64"
+            DAEMON_VERSION="27.0.4"
+            DOWNLOAD_URL="https://gitlab.com/bitcoincashii/bitcoincashII-core/-/releases/v27.0.4/downloads/bitcoincashII-27.0.4-linux64.tar.gz"
+            TARBALL_DIR="bitcoincashII-27.0.4-linux64"
             ;;
         btcs)
             COIN_SYMBOL=BTCS; COIN_NAME="Bitcoin Silver"; COIN_ALGO=sha256d
@@ -404,9 +404,9 @@ setup_coin() {
             GITHUB_URL="https://github.com/Bitcoin-ABC/bitcoin-abc"
             GBT_RULES='[]'  # XEC: no SegWit (CashAddr is an address format, not a script type)
             # Auto-install info
-            DAEMON_VERSION="0.34.3"
-            DOWNLOAD_URL="https://github.com/Bitcoin-ABC/bitcoin-abc/releases/download/v0.34.3/bitcoin-abc-0.34.3-x86_64-linux-gnu.tar.gz"
-            TARBALL_DIR="bitcoin-abc-0.34.3"
+            DAEMON_VERSION="0.34.7"
+            DOWNLOAD_URL="https://github.com/Bitcoin-ABC/bitcoin-abc/releases/download/v0.34.7/bitcoin-abc-0.34.7-x86_64-linux-gnu.tar.gz"
+            TARBALL_DIR="bitcoin-abc-0.34.7"
             ;;
         doge)
             COIN_SYMBOL=DOGE; COIN_NAME="Dogecoin"; COIN_ALGO=scrypt

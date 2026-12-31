@@ -2,8 +2,8 @@
 
 **Version**: 1.1
 **Updated**: 2026-09-21
-**Total Test Files**: 285 Go (`*_test.go`) + 30 Python (`tests/test_*.py`)
-**Total Test Functions**: 3,889 Go `Test*` functions (4,107 including `Fuzz*` and `Benchmark*`)
+**Total Test Files**: 291 Go (`*_test.go`) + 33 Python (`tests/test_*.py`)
+**Total Test Functions**: 3,907 Go `Test*` functions (4,125 including `Fuzz*` and `Benchmark*`)
 
 ---
 

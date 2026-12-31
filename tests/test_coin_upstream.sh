@@ -52,7 +52,7 @@ LIB="$TMP/lib.sh"
     echo "VERSION_CACHE_DIR=\"$TMP/cache\""
     echo 'UPSTREAM_CACHE_TTL=86400'
     for f in _norm4 _ver_matches _ver_gt _is_stable_version _tag_to_version \
-             _upstream_gh _upstream_idx _upstream_dl _upstream_latest _coin_present_for_upstream \
+             _upstream_gh _upstream_gl _upstream_idx _upstream_dl _upstream_latest _coin_present_for_upstream \
              _collect_upstream list_upstream check_upstream _print_unreachable \
              show_upstream_notice; do
         sed -n "/^${f}() {/,/^}/p" "$CU"
@@ -162,6 +162,19 @@ eq "$(_upstream_gh x/y)" "0.4.0" "the most recently published final release wins
 
 fresh; HTTP_FIXTURE='{"message": "API rate limit exceeded"}'
 if got=$(_upstream_gh x/y); then fail "a rate-limit reply is not a release" "returned [$got]"; else pass "a rate-limit reply is not a release"; fi
+
+log_test "GitLab releases are read the same way (Bitcoin Cash II)"
+# One GitLab release object: <tag> <released_at> <asset name> [upcoming]
+gl_rel() {
+    printf '{"tag_name": "%s", "released_at": "%s", "upcoming_release": %s, "assets": {"links": [{"name": "%s"}]}}' \
+        "$1" "$2" "${4:-false}" "$3"
+}
+GL_URL="https://gitlab.com/api/v4/projects/bitcoincashii%2FbitcoincashII-core/releases?per_page=30"
+fresh; HTTP_FIXTURE='{}'
+HTTP_BY_URL["$GL_URL"]="$(gh_list "$(gl_rel v27.0.3 2026-11-20T00:00:00Z bitcoincashII-27.0.3-linux64.tar.gz)" "$(gl_rel v27.0.4 2026-12-04T00:00:00Z bitcoincashII-27.0.4-linux64.tar.gz)" "$(gl_rel v27.0.5rc1 2026-12-20T00:00:00Z bitcoincashII-27.0.5rc1-linux64.tar.gz)" "$(gl_rel v27.0.6 2026-12-21T00:00:00Z bitcoincashII-27.0.6-win64.zip)" "$(gl_rel v28.0.0 2027-12-21T00:00:00Z bitcoincashII-28.0.0-linux64.tar.gz true)")"
+eq "$(_upstream_latest BCH2)" "27.0.4" "BCH2 resolves through GitLab, skipping an RC, a Windows-only and an upcoming release"
+fresh; HTTP_FIXTURE='{"message": "404 Project Not Found"}'
+if got=$(_upstream_latest BCH2); then fail "a GitLab error reply is not a release" "returned [$got]"; else pass "a GitLab error reply is not a release"; fi
 
 log_test "a project that does not publish on GitHub is still checked"
 fresh; idx_site "https://x" 29.1 31.1 30.3

@@ -20,8 +20,8 @@
 #
 # PREREQUISITES:
 #   1. Bitcoin Cash II Core installed (bitcoincashiid + bitcoincashii-cli in PATH)
-#      - Build from: https://github.com/BitcoincashII/bitcoincashII-core
-#      - v27.0.2: bitcoincashII-v27.0.2-linux-x86_64.tar.gz
+#      - Build from: https://gitlab.com/bitcoincashii/bitcoincashII-core
+#      - v27.0.4: bitcoincashII-27.0.4-linux64.tar.gz
 #   2. cpuminer with SHA256d support (minerd / cpuminer-multi)
 #   3. PostgreSQL running locally (install.sh sets this up)
 #   4. Pool binary built

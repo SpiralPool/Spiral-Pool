@@ -14,7 +14,7 @@ head -c50 "$0"|od -c|grep -q '\\r'&&{ find "$(dirname "$0")" -type f \( -name "*
 # ║                                                                            ║
 # ║   Spiral Pool Contributors                                                 ║
 # ║                                                                            ║
-# ║   Version: 3.1.0                                                         ║
+# ║   Version: 3.1.1                                                         ║
 # ║   License: BSD-3-Clause (see LICENSE file)                                 ║
 # ║                                                                            ║
 # ╚════════════════════════════════════════════════════════════════════════════╝
@@ -36,7 +36,7 @@ SCRIPT_DIR_EARLY="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 if [[ -f "$SCRIPT_DIR_EARLY/VERSION" ]]; then
     VERSION=$(tr -d '[:space:]' < "$SCRIPT_DIR_EARLY/VERSION")
 else
-    VERSION="3.1.0"
+    VERSION="3.1.1"
 fi
 INSTALL_DIR="/spiralpool"
 # Record whether the install directory already existed before this run started.
@@ -46,7 +46,7 @@ INSTALL_DIR_PREEXISTED=false
 [[ -d "$INSTALL_DIR" ]] && INSTALL_DIR_PREEXISTED=true
 DIGIBYTE_VERSION="9.26.7"
 BITCOINII_VERSION="31.1.0"
-BITCOINCASHII_VERSION="27.0.2"
+BITCOINCASHII_VERSION="27.0.4"
 BTCS_VERSION="31.1.3"
 NAMECOIN_VERSION="28.0"
 SYSCOIN_VERSION="5.1.3"
@@ -60,7 +60,7 @@ BCHN_VERSION="29.2.0"
 LITECOIN_VERSION="0.21.5.8"
 MYRIAD_VERSION="0.18.1.0"
 FBTC_VERSION="0.4.0"
-ECASH_VERSION="0.34.3"
+ECASH_VERSION="0.34.7"
 GO_VERSION="1.26.8"
 POSTGRES_VERSION="18"
 
@@ -16901,7 +16901,7 @@ echo -e "${CYAN}             ░███${NC}"
 echo -e "${CYAN}             █████${NC}"
 echo -e "${CYAN}            ░░░░░${NC}"
 echo -e "                                 ${MAGENTA}Multi-Algorithm Solo Mining Pool${NC}"
-echo -e "                                     ${DIM}V3.1.0 — SPIRAL COVENANT${NC}"
+echo -e "                                     ${DIM}V3.1.1 — SPIRAL COVENANT${NC}"
 echo ""
 echo -e "  ${POOL_C}${POOL_I}${NC} Stratum    ${POOL_C}${POOL_P}${NC}   ${DASH_C}${DASH_I}${NC} Dashboard   ${DASH_C}${DASH_P}${NC}   ${SENT_C}${SENT_I}${NC} Sentinel   ${SENT_C}${SENT_P}${NC}"
 [ -n "$COIN_LINE" ] && echo -e " ${COIN_LINE}"
@@ -17411,16 +17411,17 @@ CLIWRAPPER
 #      exact mechanism by which an operator silently drifts onto an enforcing
 #      build — the enforcing and non-enforcing releases differ by one digit in a
 #      datestamp, and sort order does not know the difference.
-BITCOIN_CORE_VERSION="32.1"
+BITCOIN_CORE_VERSION="32.2"
 
-# SHA256 of bitcoin-32.1-x86_64-linux-gnu.tar.gz.
+# SHA256 of bitcoin-32.2-x86_64-linux-gnu.tar.gz.
 #
-# Provenance: https://bitcoincore.org/bin/bitcoin-core-32.1/SHA256SUMS (whose
-# .asc verifies with good signatures from achow101, fanquake and willcl-ark).
+# Provenance: https://bitcoincore.org/bin/bitcoin-core-32.2/SHA256SUMS (whose
+# .asc verifies with good signatures from
+# achow101, fanquake, hebasto and willcl-ark).
 # Cross-verified byte-for-byte against the Guix attestations in
-# https://github.com/bitcoin-core/guix.sigs (32.1/: achow101, fanquake, hebasto,
+# https://github.com/bitcoin-core/guix.sigs (32.2/: achow101, fanquake, hebasto,
 # willcl-ark). All sources agree. Verification below is mandatory, never best-effort.
-BITCOIN_CORE_SHA256="61545c17c3120fb7412f896d248b11993af04ec8817aad3649c55b2afb044963"
+BITCOIN_CORE_SHA256="e0e6c28d2e692fc1ba9f8c2878bf34af58fbbef675c6b5f5eec144ff6b3a1294"
 
 install_bitcoin() {
     if [[ "$ENABLE_BTC" != "true" ]]; then
@@ -18708,6 +18709,8 @@ install_bitcoincashii() {
             bch2_binary_exists=true
         else
             log "Bitcoin Cash II Core binary found (version: ${_bch2_installed_ver}) — re-downloading to upgrade to ${BITCOINCASHII_VERSION}"
+            log_warn "BCH2 changed its rules at block 92,736. If this node already holds chain data, run this once"
+            log_warn "after the install, or it stays on the wrong chain:  sudo /spiralpool/scripts/coin-upgrade.sh --coin BCH2 --reindex"
         fi
     fi
 
@@ -18729,7 +18732,7 @@ install_bitcoincashii() {
         cd /tmp
 
         local BCH2_MIRRORS=(
-            "https://github.com/BitcoincashII/bitcoincashII-core/releases/download/v${BITCOINCASHII_VERSION}/bitcoincashII-${BITCOINCASHII_VERSION}-linux64.tar.gz"
+            "https://gitlab.com/bitcoincashii/bitcoincashII-core/-/releases/v${BITCOINCASHII_VERSION}/downloads/bitcoincashII-${BITCOINCASHII_VERSION}-linux64.tar.gz"
         )
 
         local download_success=false
@@ -18762,6 +18765,14 @@ install_bitcoincashii() {
 
         if [[ "$download_success" != "true" ]]; then
             log_error "Failed to download Bitcoin Cash II Core after $max_attempts attempts"
+            return 1
+        fi
+
+        # SHA256 of the 27.0.4 asset (bitcoincashII-27.0.4-linux64.tar.gz): from the
+        # SHA256SUMS of its GitLab release, matched by an independent download
+        local BCH2_SHA256="273f481dd419210428dfb0618e338980b26de7c57bcafd34ca853697f2088c90"
+        if ! verify_sha256 bitcoincashii.tar.gz "$BCH2_SHA256" "Bitcoin Cash II Core $BITCOINCASHII_VERSION"; then
+            rm -f bitcoincashii.tar.gz
             return 1
         fi
 
@@ -18871,7 +18882,7 @@ EOF
 Description=Bitcoin Cash II Core Node
 After=network-online.target
 Wants=network-online.target
-Documentation=https://github.com/BitcoincashII/bitcoincashII-core
+Documentation=https://gitlab.com/bitcoincashii/bitcoincashII-core
 StartLimitIntervalSec=600
 StartLimitBurst=5
 
@@ -21072,7 +21083,7 @@ EOF
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
-# ECASH (XEC) NODE INSTALLATION — Bitcoin ABC v0.34.3 (SHA-256d)
+# ECASH (XEC) NODE INSTALLATION — Bitcoin ABC v0.34.7 (SHA-256d)
 # ═══════════════════════════════════════════════════════════════════════════════
 # eCash uses the Bitcoin ABC client. The binary is named bitcoind/bitcoin-cli
 # (same as BTC/FBTC) but lives in its own directory with its own service unit
@@ -23707,7 +23718,7 @@ build_stratum() {
     }
 
     # Read version for ldflags injection (matches upgrade.sh behavior)
-    local BUILD_VERSION="3.1.0"
+    local BUILD_VERSION="3.1.1"
     if [[ -f "$SCRIPT_DIR/VERSION" ]]; then
         BUILD_VERSION=$(tr -d '[:space:]' < "$SCRIPT_DIR/VERSION")
     fi
@@ -33044,11 +33055,11 @@ echo -e "    Worker:  ${WHITE}$NEW_ADDRESS.worker_name${NC}"
 echo ""
 WALLETEOF
 
-    # V3.1.0-SPIRAL_COVENANT: Create backup command
+    # V3.1.1-SPIRAL_COVENANT: Create backup command
     sudo tee /usr/local/bin/spiralpool-backup > /dev/null << 'BACKUPEOF'
 #!/bin/bash
 #
-# Spiral Pool Backup Utility - V3.1.0-SPIRAL_COVENANT
+# Spiral Pool Backup Utility - V3.1.1-SPIRAL_COVENANT
 # Creates encrypted, compressed backups of wallet, database, and config
 #
 
@@ -33093,7 +33104,7 @@ log_success() { echo -e "${GREEN}[$(date '+%H:%M:%S')] ✓${NC} $1"; }
 show_help() {
     echo ""
     echo -e "${CYAN}╔══════════════════════════════════════════════════════════════╗${NC}"
-    echo -e "${CYAN}║${NC}${WHITE}       SPIRAL POOL BACKUP UTILITY - V3.1.0-SPIRAL_COVENANT${NC}${CYAN}║${NC}"
+    echo -e "${CYAN}║${NC}${WHITE}       SPIRAL POOL BACKUP UTILITY - V3.1.1-SPIRAL_COVENANT${NC}${CYAN}║${NC}"
     echo -e "${CYAN}╚══════════════════════════════════════════════════════════════╝${NC}"
     echo ""
     echo "Usage: spiralpool-backup [OPTIONS]"
@@ -33472,7 +33483,7 @@ create_manifest() {
 
     cat > "${TEMP_DIR}/manifest.json" << MANIFEST
 {
-    "version": "3.1.0",
+    "version": "3.1.1",
     "created": "$(date -Iseconds)",
     "hostname": "$(hostname)",
     "components": {
@@ -33753,7 +33764,7 @@ mkdir -p "$TEMP_DIR"
 
 echo ""
 echo -e "${CYAN}╔══════════════════════════════════════════════════════════════╗${NC}"
-echo -e "${CYAN}║${NC}${WHITE}              SPIRAL POOL BACKUP - V3.1.0-SPIRAL_COVENANT${NC}${CYAN}║${NC}"
+echo -e "${CYAN}║${NC}${WHITE}              SPIRAL POOL BACKUP - V3.1.1-SPIRAL_COVENANT${NC}${CYAN}║${NC}"
 echo -e "${CYAN}╚══════════════════════════════════════════════════════════════╝${NC}"
 echo ""
 
@@ -33806,11 +33817,11 @@ echo "  To restore: spiralpool-restore ${OUTPUT_FILE}"
 echo ""
 BACKUPEOF
 
-    # V3.1.0-SPIRAL_COVENANT: Create restore command
+    # V3.1.1-SPIRAL_COVENANT: Create restore command
     sudo tee /usr/local/bin/spiralpool-restore > /dev/null << 'RESTOREEOF'
 #!/bin/bash
 #
-# Spiral Pool Restore Utility - V3.1.0-SPIRAL_COVENANT
+# Spiral Pool Restore Utility - V3.1.1-SPIRAL_COVENANT
 # Restores backups created by spiralpool-backup
 #
 
@@ -33857,7 +33868,7 @@ log_success() { echo -e "${GREEN}[$(date '+%H:%M:%S')] ✓${NC} $1"; }
 show_help() {
     echo ""
     echo -e "${CYAN}╔══════════════════════════════════════════════════════════════╗${NC}"
-    echo -e "${CYAN}║${NC}${WHITE}         SPIRAL POOL RESTORE UTILITY - V3.1.0-SPIRAL_COVENANT${NC}${CYAN}║${NC}"
+    echo -e "${CYAN}║${NC}${WHITE}         SPIRAL POOL RESTORE UTILITY - V3.1.1-SPIRAL_COVENANT${NC}${CYAN}║${NC}"
     echo -e "${CYAN}╚══════════════════════════════════════════════════════════════╝${NC}"
     echo ""
     echo "Usage: spiralpool-restore BACKUP_FILE [OPTIONS]"
@@ -34200,7 +34211,7 @@ fi
 
 echo ""
 echo -e "${CYAN}╔══════════════════════════════════════════════════════════════╗${NC}"
-echo -e "${CYAN}║${NC}${WHITE}           SPIRAL POOL RESTORE - V3.1.0-SPIRAL_COVENANT${NC}${CYAN}║${NC}"
+echo -e "${CYAN}║${NC}${WHITE}           SPIRAL POOL RESTORE - V3.1.1-SPIRAL_COVENANT${NC}${CYAN}║${NC}"
 echo -e "${CYAN}╚══════════════════════════════════════════════════════════════╝${NC}"
 echo ""
 
@@ -40663,7 +40674,7 @@ print_completion() {
     echo -e "${CYAN}            ░░░░░${NC}"
     echo ""
     echo -e "                                     ${GREEN}✓ Installation Completed${NC}"
-    echo -e "                                     ${DIM}V3.1.0 - SPIRAL COVENANT${NC}"
+    echo -e "                                     ${DIM}V3.1.1 - SPIRAL COVENANT${NC}"
     echo ""
 }
 
@@ -41616,7 +41627,7 @@ main() {
         sudo mkdir -p "$_vc_dir"
         [[ "$ENABLE_DGB" == "true" || "$ENABLE_DGB_SCRYPT" == "true" ]] && echo "$DIGIBYTE_VERSION"    | sudo tee "$_vc_dir/DGB.ver"        > /dev/null
         [[ "$ENABLE_DGB_SCRYPT" == "true" ]]                            && echo "$DIGIBYTE_VERSION"    | sudo tee "$_vc_dir/DGB-SCRYPT.ver"  > /dev/null
-        [[ "$ENABLE_BTC" == "true" ]]   && echo "${BITCOIN_CORE_VERSION:-32.1}" | sudo tee "$_vc_dir/BTC.ver"  > /dev/null
+        [[ "$ENABLE_BTC" == "true" ]]   && echo "${BITCOIN_CORE_VERSION:-32.2}" | sudo tee "$_vc_dir/BTC.ver"  > /dev/null
         [[ "$ENABLE_BCH" == "true" ]]   && echo "$BCHN_VERSION"          | sudo tee "$_vc_dir/BCH.ver"  > /dev/null
         [[ "$ENABLE_BCH2" == "true" ]]  && echo "$BITCOINCASHII_VERSION"   | sudo tee "$_vc_dir/BCH2.ver" > /dev/null
         [[ "$ENABLE_BC2" == "true" ]]   && echo "$BITCOINII_VERSION"        | sudo tee "$_vc_dir/BC2.ver"  > /dev/null

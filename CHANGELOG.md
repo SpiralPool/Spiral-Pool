@@ -7,6 +7,44 @@ Versioning follows `MAJOR.MINOR.PATCH` - patch releases are applied in-place on 
 
 ---
 
+## [v3.1.1] - 2026-12-31 - Spiral Covenant
+
+Bug-fix and daemon-update release. **If you mine Bitcoin Cash II, upgrade its node now:** BCH2 changed its rules at block 92,736 and an older node follows a different chain. Bitcoin Cash P2SH32 addresses are now paid to the right script, and Stratum V2 proxies that connect before any miner get a channel. **No database migrations, no `config.yaml` changes.**
+
+### Upgrade notes
+- **BCH2 operators must act.** `upgrade.sh` does not touch coin daemons. Run `sudo /spiralpool/scripts/coin-upgrade.sh --coin BCH2` on every node that runs BCH2. It rebuilds the block index, which takes hours, and a pruned node downloads the chain again. Wallets are kept. The next BCH2 network upgrade follows at block 96,721, expected around 1 January 2027. Docker steps are in [UPGRADE_GUIDE.md](docs/setup/UPGRADE_GUIDE.md).
+- Bitcoin Core 32.2 and eCash 0.34.7 are recommended maintenance updates: binary swap, no reindex.
+
+### Fixed
+- **Bitcoin Cash: a P2SH32 address was paid to a script nobody can spend** (issue #22, reported by CyberAshven). `decodeCashAddr()` never read the size bits of the CashAddr version byte and always took 20 hash bytes. A P2SH32 address (`bitcoincash:p…`, 61 characters after the prefix, valid since the May 2023 upgrade) therefore passed as ordinary P2SH with the first 20 of its 32 hash bytes, and a block found with it would have lost its reward. The hash length now comes from the version byte and must match the data exactly. **BCH** pays P2SH32 correctly (`OP_HASH256 <32 bytes> OP_EQUAL`), and the API accepts these addresses in miner lookups. Ordinary `q…`, `p…`, `1…` and `3…` addresses were never affected. The installer and dashboard setup forms still take only the ordinary address forms.
+- **Bitcoin Cash II and eCash: the same flaw in their address decoders.** Both now refuse any CashAddr whose hash is not 20 bytes instead of truncating it.
+- **Stratum V2: a channel open with `nominal_hash_rate` 0.0 was never answered** (issue #23, reported and fixed by echennells). The Mining Protocol (5.3.2) requires that value from a proxy with no mining devices connected yet. The pool only logged an error, so the proxy waited until the 5-minute read timeout, reconnected and repeated. 0.0 now opens the channel at the pool's starting difficulty, still limited by the client's `max_target`. Rates that are NaN, infinite or negative are answered with `OpenMiningChannel.Error` `invalid-nominal-hashrate` instead of silence.
+
+- **Bitcoin Cash II: the shipped 27.0.2 node follows a different chain since block 92,736.** The new target, 27.0.4, has the current rules. Upstream requires a full `-reindex` when a node is upgraded past that block, so `coin-upgrade.sh` now always reindexes BCH2 when it is below the target; a plain binary swap would start cleanly and stay on the wrong chain. `upgrade.sh` flags it as required now, on the console and on Discord.
+- **Bitcoin Cash II downloads pointed at a GitHub organization that no longer exists.** The project moved to GitLab (linked from bch2.org), so installs, upgrades and Docker builds of BCH2 failed. All of them now use GitLab.
+- **`upgrade.sh` gave every outdated BTC node the Bitcoin Knots warning,** including one already on Bitcoin Core 32.1. Such a node now gets a short maintenance notice. The Discord text also named Bitcoin Core 31.1 as the target.
+
+### Security
+- **Bitcoin Cash II downloads are checked in `install.sh` and `coin-upgrade.sh`.** Both installed the archive without comparing it to a known SHA256; now a mismatch aborts. This matters more since the old GitHub organization name is free for anyone to register. Upstream's `SHA256SUMS` is not signed, so the pin detects a changed file but does not prove who built it.
+
+### Changed
+- **Bitcoin Core 32.1 → 32.2.** Network, index and wallet fixes. No consensus change, no reindex. The pinned SHA256 was checked against the signed `SHA256SUMS` and four independent Guix attestations.
+- **eCash (Bitcoin ABC) 0.34.3 → 0.34.7.** Bug fixes and a checkpoint after the 15 November 2026 upgrade. No consensus change, no reindex.
+- **Bitcoin Cash II 27.0.2 → 27.0.4** (see Fixed).
+- The other coin daemons are unchanged: each is already at its newest stable release with Linux binaries.
+- `coin-upgrade.sh` can look up the newest release of a project hosted on GitLab.
+- BCH2 addresses with the `bchreg:` prefix, which 27.0.4 uses on regtest, are accepted.
+- Version strings moved to 3.1.1 across the installers, upgrade scripts, Docker images, Go binaries, dashboard, Sentinel and documentation.
+- `docs/development/TESTING.md`: test counts brought back in line with the tree.
+
+### Tests
+- `src/stratum/internal/coin/cashaddr_size_test.go`: the address and script from issue #22, and eleven version-byte and hash-length combinations against BCH, BCH2 and XEC.
+- `src/stratum/internal/stratum/v2/openchannel_hashrate_test.go` (by echennells): 0.0, NaN, infinite and negative rates on standard and extended channels.
+- `tests/test_upgrade_regression.sh`: BCH2 below the target always reindexes, the BTC notice matches the installed version, and version checks for BCH2, BTC and XEC.
+- `tests/test_coin_upstream.sh`: GitLab release lookup. `tests/test_script_integrity.sh`: the BCH2 version must agree in every file that pins it.
+
+---
+
 ## [v3.1.0] - 2026-11-20 - Spiral Covenant
 
 Feature and security release. **New:** a working one-click **Upgrade** button in the dashboard and a `spiralctl upgrade` command; **bulk miner actions** (restart / sleep / wake / power for many miners at once) and a measured **energy report**; a live **pool topology** view; **DigiByte-Scrypt as a merge-mining parent** for Dogecoin and PepeCoin. **Security:** privilege escalation from the pool user to root through sudo-allowed scripts in pool-user-owned directories is closed — upgrade promptly. **Fixed:** the advertised DGB + NMC merge-mining mode never mined; Sentinel's automatic upgrades never ran; several `spiralctl` commands reported healthy things as broken when run from the admin login. The `spiralctl` command set is consolidated into groups (every old name still works), and Sentinel reminds you about a pending release at 48 hours, 72 hours and 1 week. **No database migrations, no daemon updates.** Existing `config.yaml` files keep working, except a merge-mining setup that could never mine, which is now reported at startup instead of retried forever.

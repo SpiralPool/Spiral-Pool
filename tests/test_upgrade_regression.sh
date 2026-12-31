@@ -1238,11 +1238,13 @@ test_coin_upgrade_daemon_targets() {
         check FBTC "Bitcoin Core daemon version v0.4.0"       0.3.0
         check BC2  "BitcoinII daemon version v31.1.0"         29.1.0
         check BTCS "BitcoinSilver daemon version v31.1.3"     1.0.2
-        check XEC  "Bitcoin ABC version v0.34.3-5621f13e073c" 0.34.0
+        check XEC  "Bitcoin ABC version v0.34.7-5621f13e073c" 0.34.3
         check SYS  "Syscoin Core version v5.1.3"              5.1.2
+        check BCH2 "Bitcoin Cash II version v27.0.4"          27.0.2
+        check BTC  "Bitcoin Core daemon version v32.2.0"      32.1.0
     )
     local c
-    for c in LTC FBTC BC2 BTCS XEC SYS; do
+    for c in LTC FBTC BC2 BTCS XEC SYS BCH2 BTC; do
         assert_contains "$ver_out" "new-ok $c" "$c: new daemon's --version matches COIN_TARGET"
         assert_contains "$ver_out" "old-ok $c" "$c: old daemon is still offered the upgrade"
     done
@@ -1537,6 +1539,59 @@ f" 2>&1
     out=$(run_refresh)
     assert_eq "$(cat "$tmp/spiralpool/bin/health-monitor.sh")" "working" "an empty extraction keeps the installed copy"
     rm -rf "$tmp"
+}
+
+test_bch2_upgrade_forces_reindex() {
+    log_test "BCH2 below target always reindexes; BTC notice depends on the installed version"
+
+    # BCH2 forked at block 92,736 and upstream requires -reindex past it. Stop at
+    # the confirmation prompt: the summary already says whether it will reindex.
+    local cu="$PROJECT_ROOT/coin-upgrade.sh"
+    local defs arr f
+    defs=$( {
+        for arr in COIN_TARGET COIN_RISK COIN_SERVICE; do
+            sed -n "/^declare -A ${arr}=(/,/^)/p" "$cu"
+        done
+        for f in _norm4 _ver_matches _ver_gt upgrade_coin; do
+            sed -n "/^${f}() {/,/^}/p" "$cu"
+        done
+    } | tr -d '\r\000')
+
+    run_summary() {
+        (
+            set +eu
+            eval "$defs"
+            get_system_arch() { echo x86_64; }
+            get_installed_version() { echo "$INST"; }
+            risk_label() { echo "$1"; }
+            log_info() { echo "$*"; }; log_warn() { echo "$*"; }; log_error() { echo "$*"; }
+            INST="$2" upgrade_coin "$1" "false" <<< "n"
+        ) 2>&1
+    }
+    local out
+    out=$(run_summary BCH2 27.0.2)
+    assert_contains "$out" "YES" "BCH2 27.0.2: the upgrade reindexes without being asked"
+    assert_contains "$out" "Skipped BCH2" "BCH2: answering no changes nothing"
+    out=$(run_summary BCH2 27.0.3)
+    assert_contains "$out" "YES" "BCH2 27.0.3: the upgrade reindexes without being asked"
+    out=$(run_summary XEC 0.34.3)
+    if [[ "$out" == *"Skipped XEC"* && "$out" != *"YES"* ]]; then
+        pass "XEC: the upgrade does not reindex"
+    else
+        fail "XEC: the upgrade does not reindex" "$out"
+    fi
+
+    eval "$(sed -n '/^_btc_before_core_321() {/,/^}/p' "$UPGRADE_SCRIPT" | tr -d '\r')"
+    local v bad=""
+    for v in 29.3.knots20260210 29.3.knots20260508 31.1.0 unknown; do
+        _btc_before_core_321 "BTC $v 32.2" || bad+=" $v"
+    done
+    assert_eq "$bad" "" "BTC: Knots, older and unreadable versions get the minority-chain warning"
+    bad=""
+    for v in 32.1 32.1.0 v32.1.0; do
+        ! _btc_before_core_321 "BTC $v 32.2" || bad+=" $v"
+    done
+    assert_eq "$bad" "" "BTC: a node on Core 32.1 gets the maintenance notice"
 }
 
 test_wallet_recovery_descriptor_coins() {
@@ -1875,6 +1930,8 @@ echo ""
 test_stratum_v2_opt_in_migration
 echo ""
 test_coin_upgrade_daemon_targets
+echo ""
+test_bch2_upgrade_forces_reindex
 echo ""
 test_update_dashboard_copies_static_assets
 echo ""

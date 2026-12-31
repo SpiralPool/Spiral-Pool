@@ -24,6 +24,7 @@ const (
 	AddressTypeP2WPKH              // Pay-to-Witness-Public-Key-Hash (native segwit)
 	AddressTypeP2WSH               // Pay-to-Witness-Script-Hash
 	AddressTypeP2TR                // Pay-to-Taproot
+	AddressTypeP2SH32              // Pay-to-Script-Hash with a 32-byte hash (Bitcoin Cash, May 2023)
 )
 
 func (t AddressType) String() string {
@@ -38,6 +39,8 @@ func (t AddressType) String() string {
 		return "P2WSH"
 	case AddressTypeP2TR:
 		return "P2TR"
+	case AddressTypeP2SH32:
+		return "P2SH32"
 	default:
 		return "Unknown"
 	}

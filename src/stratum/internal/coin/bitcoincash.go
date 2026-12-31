@@ -142,25 +142,50 @@ func (c *BitcoinCashCoin) decodeCashAddr(address string) ([]byte, AddressType, e
 		return nil, AddressTypeUnknown, err
 	}
 
-	if len(data) < 21 {
-		return nil, AddressTypeUnknown, fmt.Errorf("invalid CashAddr data length")
+	addrType, hash, err := splitCashAddrPayload(data)
+	if err != nil {
+		return nil, AddressTypeUnknown, err
 	}
 
-	// First byte is version/type
-	versionByte := data[0]
-	hash := data[1:21]
-
-	// Type is encoded in version byte
-	// 0 = P2PKH, 8 = P2SH
-	addrType := versionByte & 0x78
-	switch addrType {
-	case 0x00: // P2PKH (q...)
+	switch {
+	case addrType == cashAddrTypeP2PKH && len(hash) == 20: // q...
 		return hash, AddressTypeP2PKH, nil
-	case 0x08: // P2SH (p...)
+	case addrType == cashAddrTypeP2SH && len(hash) == 20: // p...
 		return hash, AddressTypeP2SH, nil
+	case addrType == cashAddrTypeP2SH && len(hash) == 32: // p..., P2SH32
+		return hash, AddressTypeP2SH32, nil
 	default:
-		return nil, AddressTypeUnknown, fmt.Errorf("unknown CashAddr type: 0x%02x", versionByte)
+		return nil, AddressTypeUnknown, fmt.Errorf("unsupported CashAddr: type %d with a %d-byte hash", addrType, len(hash))
 	}
+}
+
+// CashAddr address types (version byte bits 3-6).
+const (
+	cashAddrTypeP2PKH byte = 0
+	cashAddrTypeP2SH  byte = 1
+)
+
+// cashAddrHashSizes maps the size bits of a CashAddr version byte (bits 0-2) to
+// the hash length in bytes.
+var cashAddrHashSizes = [8]int{20, 24, 28, 32, 40, 48, 56, 64}
+
+// splitCashAddrPayload splits a decoded CashAddr payload into its address type and
+// hash. The hash is exactly as long as the version byte declares: reading 20 bytes
+// regardless turned a 32-byte P2SH32 address into a P2SH script nobody can spend.
+// Callers must still refuse the type and size combinations they cannot pay to.
+func splitCashAddrPayload(data []byte) (addrType byte, hash []byte, err error) {
+	if len(data) == 0 {
+		return 0, nil, fmt.Errorf("invalid CashAddr data length")
+	}
+	versionByte := data[0]
+	if versionByte&0x80 != 0 {
+		return 0, nil, fmt.Errorf("reserved bit set in CashAddr version byte 0x%02x", versionByte)
+	}
+	size := cashAddrHashSizes[versionByte&0x07]
+	if len(data) != 1+size {
+		return 0, nil, fmt.Errorf("CashAddr version byte 0x%02x declares a %d-byte hash, got %d bytes", versionByte, size, len(data)-1)
+	}
+	return versionByte >> 3, data[1:], nil
 }
 
 // cashAddrPolymod computes the CashAddr BCH polymod checksum.
@@ -298,6 +323,15 @@ func (c *BitcoinCashCoin) BuildCoinbaseScript(params CoinbaseParams) ([]byte, er
 		script[1] = 0x14 // PUSH 20 bytes
 		copy(script[2:22], hash)
 		script[22] = 0x87 // OP_EQUAL
+		return script, nil
+
+	case AddressTypeP2SH32:
+		// OP_HASH256 <32 bytes> OP_EQUAL
+		script := make([]byte, 35)
+		script[0] = 0xaa // OP_HASH256
+		script[1] = 0x20 // PUSH 32 bytes
+		copy(script[2:34], hash)
+		script[34] = 0x87 // OP_EQUAL
 		return script, nil
 
 	default:

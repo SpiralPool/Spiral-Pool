@@ -104,6 +104,7 @@ const (
 	ErrCodeUnknownUser                  = "unknown-user"
 	ErrCodeMaxTargetOutOfRange          = "max-target-out-of-range"
 	ErrCodeUnsupportedMinExtranonceSize = "unsupported-min-extranonce-size"
+	ErrCodeInvalidNominalHashrate       = "invalid-nominal-hashrate"
 
 	// SubmitSharesError codes (also UpdateChannel.Error: invalid-channel-id)
 	ErrCodeInvalidChannelID      = "invalid-channel-id"

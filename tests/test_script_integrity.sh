@@ -434,13 +434,14 @@ while IFS='|' read -r coin var df; do
         sdrift+="        ${coin}: install.sh=${is} docker=${ds} coin-upgrade=${cs}"$'\n'
     fi
 done <<'PINS'
+BCH2|BCH2_SHA256|bitcoincashii
 BC2|BC2_SHA256|bitcoinii
 BTCS|BTCS_SHA256|bitcoinsilver
 FBTC|FBTC_SHA256|fractalbitcoin
 PINS
 
 if [[ -z "$sdrift" ]]; then
-    pass "BC2, BTCS and FBTC pin the same download checksum in install.sh, docker and coin-upgrade"
+    pass "BCH2, BC2, BTCS and FBTC pin the same download checksum in install.sh, docker and coin-upgrade"
 else
     fail "a download checksum pin is missing or differs between files" "$sdrift"
 fi

@@ -105,6 +105,31 @@ func TestSV2Difficulty_NoOpinionKeepsTheConfiguredValue(t *testing.T) {
 	}
 }
 
+func TestSV2Difficulty_NoDevicesYetStillGetsTheOpeningOffer(t *testing.T) {
+	// A proxy with no devices connected yet declares 0.0, as the specification
+	// requires. That is a miner declaring no hashrate, which the hook answers
+	// from the vendor string; it must reach the hook rather than be refused.
+	pool := newSV2TestPool()
+	gotHashrate := -1.0
+	srv, _ := startSV2TestServer(t, pool, func(c *ServerConfig) {
+		c.InitialDifficultyFor = func(_ string, hashrate float64) float64 {
+			gotHashrate = hashrate
+			return 7
+		}
+	})
+
+	success := openChannelForDifficulty(t, srv,
+		OpenStandardMiningChannel{RequestID: 5, UserIdentity: "miner.rig1", NominalHashRate: 0})
+
+	if gotHashrate != 0 {
+		t.Errorf("nominal hashrate = %v, want 0", gotHashrate)
+	}
+	if want := targetToU256(pool.validator.ShareTarget(7)); success.Target != want {
+		t.Errorf("a channel opened with no hashrate did not start at the hook's difficulty\n got %x\nwant %x",
+			success.Target, want)
+	}
+}
+
 func TestSV2Difficulty_UnsetHookIsUnchangedBehaviour(t *testing.T) {
 	// A pool that never wires the hook — every deployment before this change, and
 	// the V1-only path — must behave exactly as it did.

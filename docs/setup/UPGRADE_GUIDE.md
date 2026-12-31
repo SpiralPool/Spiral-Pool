@@ -1,14 +1,14 @@
-# Upgrading to Spiral Pool v3.1.0 (Spiral Covenant)
+# Upgrading to Spiral Pool v3.1.1 (Spiral Covenant)
 
 ## Is a full reinstall required?
 
-**No. There are zero incompatibilities between any prior version (v1.0.0, v1.1.x, v1.2.x, v2.4.x, v2.5.x, v2.6.x, v2.7.x, v3.0.0, v3.0.1, v3.0.2, v3.0.3) and v3.1.0 for the pool stack.** (Coin **node** upgrades — BTC, DGB, SYS, XEC below — are separate steps run with `coin-upgrade.sh`.)
+**No. There are zero incompatibilities between any prior version (v1.0.0, v1.1.x, v1.2.x, v2.4.x, v2.5.x, v2.6.x, v2.7.x, v3.0.0, v3.0.1, v3.0.2, v3.0.3, v3.1.0) and v3.1.1 for the pool stack.** (Coin **node** upgrades — BTC, DGB, SYS, XEC, BCH2 below — are separate steps run with `coin-upgrade.sh`.)
 
 `upgrade.sh` handles the entire upgrade in-place. Your blockchain data, database records, wallet files, `config.yaml`, Sentinel state (achievements, miner nicknames, stats history), SSL certificates, and HA/VIP configuration are **all preserved**. The upgrade takes 2–5 minutes with automatic rollback if anything fails.
 
 ---
 
-## Bitcoin (BTC) node upgrade — Bitcoin Knots → Bitcoin Core 32.1
+## Bitcoin (BTC) node upgrade — Bitcoin Knots → Bitcoin Core 32.2
 
 **This is not a routine version bump. Do not skip it.**
 
@@ -32,7 +32,7 @@ The upgrade:
    bitcoin-cli -rpcwallet=<name> migratewallet
    ```
    Most operators are unaffected: Spiral Pool creates descriptor wallets, and if you supplied an external address (hardware or air-gapped wallet) there is no wallet on the server at all. Check with `getwalletinfo | grep descriptors` — `true` means nothing to do.
-2. **Replaces the binary** with Bitcoin Core 32.1, downloaded from bitcoincore.org and verified against a SHA256 committed in this repository. A mismatch aborts.
+2. **Replaces the binary** with Bitcoin Core 32.2, downloaded from bitcoincore.org and verified against a SHA256 committed in this repository. A mismatch aborts.
 3. **Repairs the chain.** A binary swap alone is *not* sufficient. The enforcing daemon marked the majority chain's block 961,632 as rejected, and that marker persists on disk — Bitcoin Core reads the same block index, honours it, and will sit on the minority chain looking perfectly healthy. The upgrade clears it with `reconsiderblock` and waits for the reorg.
 4. **Verifies the result**, and reports what it found. Be aware of the cases where it returns success without having confirmed the hash, because they are legitimate but easy to misread: the daemon was unreachable, the node has not yet synced past height 961,632, or the reorg was accepted and the node is still downloading. Each says so explicitly rather than claiming verification. The check is also skipped entirely under `--reindex`, since the node is rebuilding for hours. In all of those cases the stratum chain gate is what actually protects you — it re-runs this check at every startup and refuses to serve work until the hash matches.
 
@@ -104,6 +104,47 @@ New installs: `install.sh` configures DGB from the pool-wide pruning choice (pru
 > **DigiDollar mining** is now included: the pool requests the `digidollar-oracle` GBT rule and copies `default_oracle_commitment` into the coinbase when the node provides one. It is **self-gating** — before DigiDollar activates (BIP9) the node returns no commitment, so the pool mines normal DGB blocks and there is **no operator action** required for DigiDollar. (Pending end-to-end validation on testnet26 ahead of mainnet activation.)
 
 ---
+
+## Bitcoin Cash II (BCH2) node upgrade: v27.0.4, required now
+
+**If you mine BCH2, do this now.** The network changed its rules at block **92,736** in December 2026. A node on 27.0.2 or 27.0.3 follows a different chain from there. It still looks healthy: miners connect, shares validate and the node reports itself synced. Blocks it finds after 92,736 are not on the BCH2 network. The next network upgrade follows at block **96,721**, expected around 1 January 2027, and 27.0.4 already has its rules.
+
+```bash
+sudo /spiralpool/scripts/coin-upgrade.sh --coin BCH2
+```
+
+Run it on every server that has a BCH2 node, including HA backups. It checks the download against a SHA256 committed in this repository, replaces the binary and starts the node once with `-reindex`. Upstream requires the full reindex; `-reindex-chainstate` is not enough. Expect it to take hours, during which BCH2 is not mined. A pruned node downloads the chain again. Wallets are kept.
+
+If the 27.0.4 binary is already in place but the node was never reindexed, add `--reindex` to the command above.
+
+**Docker.** Rebuild the image, then run it once with `-reindex`. Replace `bch2` with `multi` if that is the profile you run:
+
+```bash
+cd docker
+docker compose --profile bch2 build bitcoincashii
+docker compose --profile bch2 stop bitcoincashii
+docker compose --profile bch2 run -d --name bch2-reindex bitcoincashii -reindex
+docker logs -f bch2-reindex          # wait for "Reindexing finished", then Ctrl+C
+docker stop -t 600 bch2-reindex && docker rm bch2-reindex
+docker compose --profile bch2 up -d
+```
+
+**Check the result.** Once the node has synced, compare the output of `bitcoincashII-cli getblockhash 92736` with a BCH2 block explorer.
+
+---
+
+## What's new in v3.1.1
+
+Bug-fix and daemon-update release. **No database migrations, no `config.yaml` changes.** See [CHANGELOG.md](../../CHANGELOG.md) for details.
+
+- **Bitcoin Cash P2SH32 addresses are paid correctly** (issue #22). These are `bitcoincash:p…` addresses with 61 characters after the prefix. Before, a block found with one paid a script nobody can spend. If your BCH pool address, or a miner's username, is one of these, upgrade before mining further. Ordinary addresses (42 characters after the prefix, or `1…` / `3…`) were never affected.
+- **Bitcoin Cash II and eCash** refuse CashAddr addresses with a hash length they cannot pay to, instead of truncating them.
+- **Stratum V2 proxies that connect before any miner** (`nominal_hash_rate` 0.0) now get a channel and work (issue #23).
+- **Bitcoin Cash II 27.0.2 → 27.0.4: required now, with a reindex.** See the [BCH2 section above](#bitcoin-cash-ii-bch2-node-upgrade-v2704-required-now). Downloads now come from the project's GitLab, because its GitHub organization is gone.
+- **Bitcoin Core 32.1 → 32.2.** Maintenance release: no consensus change, no reindex. `sudo /spiralpool/scripts/coin-upgrade.sh --coin BTC`.
+- **eCash (Bitcoin ABC) 0.34.3 → 0.34.7.** Bug fixes: no consensus change, no reindex. `sudo /spiralpool/scripts/coin-upgrade.sh --coin XEC`.
+
+Docker pools get the new Bitcoin Core and eCash by rebuilding with the profile they run, e.g. `docker compose --profile multi build` then `docker compose --profile multi up -d` (affected images: `bitcoin`, `ecash`, `bitcoincashii`; BCH2 also needs the reindex above). Other daemons are unchanged.
 
 ## What's new in v3.1.0
 
@@ -599,13 +640,13 @@ Miners connect to the appropriate stratum port for their hardware algorithm. The
 spiralctl status
 ```
 
-The version line should show `3.1.0`. If Sentinel is running:
+The version line should show `3.1.1`. If Sentinel is running:
 
 ```bash
 sudo journalctl -u spiralsentinel -n 20
 ```
 
-Look for `Spiral Pool v3.1.0` followed by `Spiral Covenant` in the startup log.
+Look for `Spiral Pool v3.1.1` followed by `Spiral Covenant` in the startup log.
 
 ---
 
@@ -685,4 +726,4 @@ sudo ./upgrade.sh --check   # Check GitHub for latest version
 
 ---
 
-*Spiral Pool — Spiral Covenant 3.1.0 — Built on what came before. Growing toward phi.*
+*Spiral Pool — Spiral Covenant 3.1.1 — Built on what came before. Growing toward phi.*

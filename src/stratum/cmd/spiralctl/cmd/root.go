@@ -16,7 +16,7 @@ import (
 
 // Version information (set by main.go)
 var (
-	Version   = "3.1.0"
+	Version   = "3.1.1"
 	BuildTime = "unknown"
 	GitCommit = "unknown"
 )
